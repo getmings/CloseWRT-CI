@@ -10,9 +10,14 @@ CONFIG_TARGET_mediatek_filogic=y
 # CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_netcore_n60=y
 # CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_netcore_n60-pro=y
 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new=y
-# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new-stock=y
-# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new-ubootmod=y
-# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-pro=y
+CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new-ubi=y
+
+# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new-expand is not set
+# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new-ubootmod is not set
+# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-new-stock is not set
+# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-pro is not set
+# CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_ruijie_rg-x60-pro-107m is not set
+
 # CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_tplink_tl-xdr4288=y
 # CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_tplink_tl-xdr6086=y
 # CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_tplink_tl-xdr6088=y
