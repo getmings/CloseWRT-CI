@@ -46,6 +46,11 @@ on:
         default: true
         required: true
         type: boolean
+      DAE:
+        description: 'DAE 开关（仅 MT7981/MT7986；默认关闭）'
+        default: false
+        required: false
+        type: boolean
       PACKAGE:
         required: false
         type: string
@@ -95,5 +100,7 @@ jobs:
       WRT_USB: ${{inputs.USB}}
       #MMC 开关
       WRT_MMC: ${{inputs.MMC}}
+      #DAE 开关
+      WRT_DAE: ${{inputs.DAE}}
       #仅输出配置文件
       WRT_TEST: ${{inputs.TEST}}
