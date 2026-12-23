@@ -4,6 +4,15 @@
 
 https://github.com/Yuzhii0718/immortalwrt-mt798x-6.6-padavanonly.git
 
+
+## MT798x 配置选择
+
+- MT7981 默认使用 `Config/mt7981-ax3000.config`。
+- MT7986 默认使用 `Config/mt7986-ax6000.config`。
+- `DAE` 开关默认关闭；开启后分别改用 `mt7981-ax3000_dae.config` 或 `mt7986-ax6000_dae.config`。
+- 基础配置后追加 `Config/app-op.txt`，再按开关追加 `GFW.txt`、`USB.txt`、`DISK.txt` 等配置。
+- 编译流程不再读取 `Config/GENERAL.txt`。
+
 # U-BOOT
 
 全新UBOOT支持开源和闭源固件：
