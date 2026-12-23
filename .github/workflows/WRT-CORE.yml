@@ -59,6 +59,10 @@ on:
         required: false
         type: boolean
         default: false
+      WRT_DAE:
+        required: false
+        type: boolean
+        default: false
 
 env:
   GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
@@ -78,6 +82,7 @@ env:
   WRT_USB: ${{inputs.WRT_USB}}
   WRT_MMC: ${{inputs.WRT_MMC}}
   WRT_TEST: ${{inputs.WRT_TEST}}
+  WRT_DAE: ${{inputs.WRT_DAE}}
 
 jobs:
   core:
@@ -126,6 +131,15 @@ jobs:
           WRT_USB=$(echo "${WRT_USB:-false}" | tr '[:upper:]' '[:lower:]')
           WRT_MMC=$(echo "${WRT_MMC:-false}" | tr '[:upper:]' '[:lower:]')
           WRT_TEST=$(echo "${WRT_TEST:-false}" | tr '[:upper:]' '[:lower:]')
+          WRT_DAE=$(echo "${WRT_DAE:-false}" | tr '[:upper:]' '[:lower:]')
+
+          if [[ "$WRT_DAE" == "true" || "$WRT_DAE" == "1" || "$WRT_DAE" == "yes" || "$WRT_DAE" == "on" ]]; then
+            case "${WRT_CONFIG,,}" in
+              mt7981) WRT_CONFIG_FILE="mt7981-ax3000_dae.config" ;;
+              mt7986) WRT_CONFIG_FILE="mt7986-ax6000_dae.config" ;;
+              *) echo "DAE is only supported for MT7981/MT7986"; exit 1 ;;
+            esac
+          fi
 
           if [ ! -f "./Config/$WRT_CONFIG_FILE" ]; then
             echo "Config file not found: ./Config/$WRT_CONFIG_FILE"
@@ -137,6 +151,7 @@ jobs:
           echo "WRT_USB=$WRT_USB" >> $GITHUB_ENV
           echo "WRT_MMC=$WRT_MMC" >> $GITHUB_ENV
           echo "WRT_TEST=$WRT_TEST" >> $GITHUB_ENV
+          echo "WRT_DAE=$WRT_DAE" >> $GITHUB_ENV
           echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")" >> $GITHUB_ENV
           echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}" >> $GITHUB_ENV
           echo "WRT_INFO=${WRT_SOURCE%%/*}" >> $GITHUB_ENV
@@ -246,11 +261,9 @@ jobs:
             esac
           }
 
-          if [[ "${WRT_CONFIG,,}" == *"test"* ]]; then
-            cat $GITHUB_WORKSPACE/Config/$WRT_CONFIG_FILE >> .config
-          else
-            cat $GITHUB_WORKSPACE/Config/$WRT_CONFIG_FILE $GITHUB_WORKSPACE/Config/GENERAL.txt >> .config
-          fi
+          # 平台基础配置 + 通用应用配置；不再读取 GENERAL.txt
+          cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG_FILE" >> .config
+          cat "$GITHUB_WORKSPACE/Config/app-op.txt" >> .config
 
           ADD_DISK_CONFIG=false
 
