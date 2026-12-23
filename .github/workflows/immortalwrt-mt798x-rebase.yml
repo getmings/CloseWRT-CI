@@ -1,0 +1,378 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 VIKINGYFY
+
+#immortalwrt-mt798x-rebase 云编译（单文件版）
+name: immortalwrt-mt798x-rebase
+
+on:
+  workflow_dispatch:
+    inputs:
+      DEVICE:
+        description: '选择平台配置'
+        default: mt7981-ax3000
+        required: true
+        type: choice
+        options:
+          - mt7981-ax3000
+          - mt7986-ax6000
+      GFW:
+        description: 'GFW 开关'
+        default: true
+        required: true
+        type: boolean
+      USB:
+        description: 'USB 开关'
+        default: false
+        required: true
+        type: boolean
+      MMC:
+        description: 'MMC 开关'
+        default: false
+        required: true
+        type: boolean
+      PACKAGE:
+        description: '手动调整插件包，多个请用\n符号隔开'
+        required: false
+        type: string
+      TEST:
+        description: '仅输出配置文件，不编译固件'
+        default: false
+        required: false
+        type: boolean
+      CLEANUP:
+        description: '删除旧的 Release 和 Workflow'
+        default: false
+        required: false
+        type: boolean
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+  #源码（不指定分支，自动使用仓库默认分支）
+  WRT_REPO: https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git
+  WRT_SOURCE: chasey-dev/immortalwrt-mt798x-rebase
+  #配置目录
+  WRT_CONFIG_DIR: Config/immortalwrt-mt798x-rebase
+  #默认主题 / 主机名 / WIFI / 地址
+  WRT_THEME: aurora
+  WRT_NAME: CWRT
+  WRT_SSID: CWRT
+  WRT_WORD: '12345678'
+  WRT_IP: 192.168.2.1
+  #默认密码，仅作提示，修改无用
+  WRT_PW: 无
+  #手动选项
+  WRT_DEVICE: ${{inputs.DEVICE}}
+  WRT_GFW: ${{inputs.GFW}}
+  WRT_USB: ${{inputs.USB}}
+  WRT_MMC: ${{inputs.MMC}}
+  WRT_PACKAGE: ${{inputs.PACKAGE}}
+  WRT_TEST: ${{inputs.TEST}}
+
+jobs:
+  cleanup:
+    if: ${{ inputs.CLEANUP }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old Releases and Workflows
+        uses: ophub/delete-releases-workflows@main
+        with:
+          gh_token: ${{secrets.GITHUB_TOKEN}}
+          delete_releases: true
+          releases_keep_latest: 0
+          delete_tags: true
+          delete_workflows: true
+          workflows_keep_day: 0
+
+  build:
+    name: ${{inputs.DEVICE}}
+    #等清理完成后再编译，避免新生成的 Release 被一起删掉
+    needs: cleanup
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Projects
+        uses: actions/checkout@main
+
+      - name: Initialization Environment
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get -yqq purge firefox
+          sudo apt-get -yqq update
+          sudo apt-get -yqq full-upgrade
+          sudo apt-get -yqq autoremove --purge
+          sudo apt-get -yqq autoclean
+          sudo apt-get -yqq clean
+
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential bzip2 ca-certificates ccache clang \
+            cmake cpio curl device-tree-compiler dos2unix file flex \
+            g++-multilib gawk gcc-multilib genisoimage gettext git jq \
+            libbpf-dev libclang-dev libdw-dev libelf-dev libncurses-dev libssl-dev lld \
+            llvm ninja-build patch perl pkgconf python3 python3-cryptography \
+            python3-dev python3-packaging python3-pyelftools python3-setuptools qemu-utils rsync swig \
+            unzip wget xz-utils zlib1g-dev zstd
+
+          sudo timedatectl set-timezone "Asia/Shanghai"
+
+          sudo mkdir -p /mnt/build_wrt
+          sudo chown $USER:$USER /mnt/build_wrt
+          sudo ln -s /mnt/build_wrt $GITHUB_WORKSPACE/wrt
+
+      - name: Initialization Values
+        run: |
+          if [ ! -f "./$WRT_CONFIG_DIR/$WRT_DEVICE.config" ]; then
+            echo "::error::Config file not found: ./$WRT_CONFIG_DIR/$WRT_DEVICE.config"
+            exit 1
+          fi
+
+          echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")" >> $GITHUB_ENV
+          echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}" >> $GITHUB_ENV
+          echo "WRT_INFO=${WRT_SOURCE%%/*}" >> $GITHUB_ENV
+          echo "WRT_TARGET=mediatek" >> $GITHUB_ENV
+          echo "WRT_KVER=none" >> $GITHUB_ENV
+          echo "WRT_LIST=none" >> $GITHUB_ENV
+
+      - name: Clone Code
+        run: |
+          git clone --depth=1 --single-branch $WRT_REPO ./wrt/
+
+          cd ./wrt/
+          echo "WRT_BRANCH=$(git rev-parse --abbrev-ref HEAD)" >> $GITHUB_ENV
+          echo "WRT_HASH=$(git log -1 --pretty=format:'%h')" >> $GITHUB_ENV
+
+          # GitHub Action 移除国内下载源
+          PROJECT_MIRRORS_FILE="./scripts/projectsmirrors.json"
+          if [ -f "$PROJECT_MIRRORS_FILE" ]; then
+            sed -i '/.cn\//d; /tencent/d; /aliyun/d' "$PROJECT_MIRRORS_FILE"
+          fi
+
+      - name: Check Scripts
+        run: |
+          find ./ -maxdepth 3 -type f -iregex ".*\(txt\|sh\|config\)$" -exec dos2unix -q {} \;
+          find ./Scripts/ -type f -name "*.sh" -exec chmod +x {} \;
+
+      - name: Check Caches
+        id: check-cache
+        if: env.WRT_TEST != 'true'
+        uses: actions/cache@main
+        with:
+          key: rebase-${{env.WRT_DEVICE}}-${{env.WRT_BRANCH}}-${{env.WRT_HASH}}
+          restore-keys: rebase-${{env.WRT_DEVICE}}-${{env.WRT_BRANCH}}-
+          path: |
+            ./wrt/.ccache
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
+
+      - name: Update Caches
+        if: env.WRT_TEST != 'true'
+        run: |
+          if [ -d "./wrt/staging_dir" ]; then
+            find "./wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
+              find "$DIR" -type f -exec touch {} +
+            done
+
+            mkdir -p ./wrt/tmp && echo "1" > ./wrt/tmp/.build
+
+            echo "toolchain skiped done!"
+          else
+            echo "caches missed!"
+          fi
+
+          if ${{steps.check-cache.outputs.cache-hit != 'true'}}; then
+            CACHE_LIST=$(gh cache list --key "rebase-$WRT_DEVICE-$WRT_BRANCH-" | cut -f 1)
+            for CACHE_KEY in $CACHE_LIST; do
+              gh cache delete $CACHE_KEY
+            done
+
+            echo "caches cleanup done!"
+          fi
+
+      - name: Update Feeds
+        run: |
+          cd ./wrt/
+
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Custom Packages
+        run: |
+          cd ./wrt/package/
+
+          $GITHUB_WORKSPACE/Scripts/Packages.sh
+
+          #25.12 的 feeds 依赖 golang1.27 等多版本目录，Packages.sh 的替换会破坏依赖，这里还原官方版本
+          rm -rf ../feeds/packages/lang/golang
+          git -C ../feeds/packages checkout -- lang/golang
+
+          if [[ "$WRT_GFW" == "true" ]]; then
+            $GITHUB_WORKSPACE/Scripts/Gfw.sh
+            echo "Custom gfw packages added!"
+          fi
+
+          if [[ "$WRT_USB" == "true" || "$WRT_MMC" == "true" ]]; then
+            $GITHUB_WORKSPACE/Scripts/Disk.sh
+            echo "Custom disk packages added!"
+          fi
+
+          $GITHUB_WORKSPACE/Scripts/Handles.sh
+
+      - name: Custom Settings
+        run: |
+          cd ./wrt/
+
+          CONFIG_DIR="$GITHUB_WORKSPACE/$WRT_CONFIG_DIR"
+          WANTED="$RUNNER_TEMP/wanted.config"
+
+          #移除 luci-app-attendedsysupgrade，修改默认主题
+          sed -i "/attendedsysupgrade/d" $(find ./feeds/luci/collections/ -type f -name "Makefile")
+          sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" $(find ./feeds/luci/collections/ -type f -name "Makefile")
+          #修改 immortalwrt.lan 关联 IP
+          sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $(find ./feeds/luci/modules/luci-mod-system/ -type f -name "flash.js")
+          #添加编译日期标识
+          sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ $WRT_MARK-$WRT_DATE')/g" $(find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js")
+
+          #修改默认 IP 和主机名
+          CFG_FILE="./package/base-files/files/bin/config_generate"
+          sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE
+          sed -i "s/hostname='.*'/hostname='$WRT_NAME'/g" $CFG_FILE
+
+          #修改默认 WIFI 名称/加密/密码（本源码使用 mtwifi-cfg-ucode）
+          WIFI_FILE="./package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc"
+          if [ -f "$WIFI_FILE" ]; then
+            sed -i "s/ImmortalWrt-/$WRT_SSID-/g" $WIFI_FILE
+            sed -i "s/\"encryption\": \"none\"/\"encryption\": \"psk2+ccmp\",\n        \"key\": \"$WRT_WORD\"/" $WIFI_FILE
+          fi
+          if ! grep -q "\"key\": \"$WRT_WORD\"" "$WIFI_FILE" 2>/dev/null; then
+            echo "::warning::WIFI 默认值修改失败（上游文件可能有变动），固件将使用源码默认 WIFI 设置"
+          fi
+
+          #平台配置 + 通用插件
+          cat "$CONFIG_DIR/$WRT_DEVICE.config" > .config
+          echo >> .config
+
+          #以下为本次追加项，单独记录用于编译前核对
+          cat "$CONFIG_DIR/app-op.txt" > "$WANTED"
+          echo >> "$WANTED"
+
+          if [[ "$WRT_GFW" == "true" ]]; then
+            cat "$CONFIG_DIR/GFW.txt" >> "$WANTED"
+            echo >> "$WANTED"
+          fi
+
+          if [[ "$WRT_USB" == "true" ]]; then
+            cat "$CONFIG_DIR/USB.txt" >> "$WANTED"
+            echo >> "$WANTED"
+          fi
+
+          if [[ "$WRT_MMC" == "true" ]]; then
+            echo "CONFIG_PACKAGE_mmc-utils=y" >> "$WANTED"
+          fi
+
+          if [[ "$WRT_USB" == "true" || "$WRT_MMC" == "true" ]]; then
+            cat "$CONFIG_DIR/DISK.txt" >> "$WANTED"
+            echo >> "$WANTED"
+          fi
+
+          echo "CONFIG_PACKAGE_luci=y" >> "$WANTED"
+          echo "CONFIG_LUCI_LANG_zh_Hans=y" >> "$WANTED"
+          echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> "$WANTED"
+          echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> "$WANTED"
+
+          #手动调整的插件（放在最后，优先级最高）
+          if [ -n "$WRT_PACKAGE" ]; then
+            printf '%b\n' "$WRT_PACKAGE" >> "$WANTED"
+          fi
+
+          cat "$WANTED" >> .config
+
+          make defconfig -j$(nproc)
+
+          #核对：列出要求启用、但被 defconfig 丢弃的包
+          sed -n 's/^[[:space:]]*\(CONFIG_PACKAGE_[^=[:space:]]*\)=\([ymn]\).*/\1 \2/p' "$WANTED" |
+            awk '{v[$1]=$2} END {for (k in v) if (v[k]=="y") print k}' | sort |
+            while read -r KEY; do
+              #跳过插件的子选项（主插件未启用时本来就不存在）
+              [[ "$KEY" == *_INCLUDE_* ]] && continue
+              grep -q "^$KEY=[ym]" .config || echo "::warning::未生效：$KEY（包名错误、源码缺失或依赖不满足）"
+            done
+
+          make clean -j$(nproc)
+
+      - name: Download Packages
+        if: env.WRT_TEST != 'true'
+        run: |
+          cd ./wrt/
+
+          make download -j$(nproc)
+
+      - name: Compile Firmware
+        if: env.WRT_TEST != 'true'
+        run: |
+          cd ./wrt/
+
+          make -j$(nproc) || make -j1 V=s
+
+      - name: Machine Information
+        run: |
+          cd ./wrt/
+
+          echo "======================="
+          lscpu | grep -E "name|Core|Thread"
+          echo "======================="
+          df -h
+          echo "======================="
+          du -h --max-depth=1
+          echo "======================="
+
+      - name: Package Firmware
+        run: |
+          cd ./wrt/ && mkdir -p ./upload/
+
+          cp -f ./.config ./upload/Config-"$WRT_DEVICE"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_DATE".txt
+
+          if [[ "$WRT_TEST" != "true" ]]; then
+            #多机型会生成多个 manifest，需要去重合并成一行
+            KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -ohP '^kernel - \K[\d\.]+' {} + | sort -u | head -n 1)
+            LIST=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -ohP '^luci-(app|theme)[^ ]*' {} + | sort -u | tr '\n' ' ')
+            echo "WRT_KVER=$KVER" >> $GITHUB_ENV
+            echo "WRT_LIST=$LIST" >> $GITHUB_ENV
+
+            find ./bin/targets/ -iregex ".*\(buildinfo\|json\|sha256sums\|packages\)$" -exec rm -rf {} +
+
+            for FILE in $(find ./bin/targets/ -type f -iname "*$WRT_TARGET*"); do
+              EXT=$(basename $FILE | cut -d '.' -f 2-)
+              NAME=$(basename $FILE | cut -d '.' -f 1 | grep -io "\($WRT_TARGET\).*")
+              mv -f $FILE ./upload/"$NAME"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_DATE"."$EXT"
+            done
+
+            find ./bin/targets/ -type f -exec mv -f {} ./upload/ \;
+
+            make clean -j$(nproc)
+          fi
+
+      - name: Release Firmware
+        uses: softprops/action-gh-release@master
+        with:
+          tag_name: ${{env.WRT_DEVICE}}-${{env.WRT_INFO}}-${{env.WRT_BRANCH}}-${{env.WRT_DATE}}
+          files: ./wrt/upload/*
+          body: |
+            源码：${{env.WRT_REPO}}
+            分支：${{env.WRT_BRANCH}}
+            提交：${{env.WRT_HASH}}
+
+            配置：${{env.WRT_DEVICE}}
+            平台：${{env.WRT_TARGET}}
+
+            登录地址：${{env.WRT_IP}}
+            登录密码：${{env.WRT_PW}}
+
+            WIFI名称：${{env.WRT_SSID}}-2.4G / ${{env.WRT_SSID}}-5G
+            WIFI密码：${{env.WRT_WORD}}
+
+            内核版本：${{env.WRT_KVER}}
+            插件列表：${{env.WRT_LIST}}
