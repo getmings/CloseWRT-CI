@@ -38,13 +38,18 @@ on:
         required: true
         type: boolean
       MT7981_CONFIG:
-        description: 'MT7981 自定义配置文件名（Config 目录下，不填默认 MT7981.txt）'
+        description: 'MT7981 基础配置文件名（Config 目录下，不填默认 mt7981-ax3000.config；开启 DAE 时自动使用 DAE 配置）'
         required: false
         type: string
       MT7986_CONFIG:
-        description: 'MT7986 自定义配置文件名（Config 目录下，不填默认 MT7986.txt）'
+        description: 'MT7986 基础配置文件名（Config 目录下，不填默认 mt7986-ax6000.config；开启 DAE 时自动使用 DAE 配置）'
         required: false
         type: string
+      DAE:
+        description: 'DAE 开关（默认关闭；开启后使用对应的 _dae.config）'
+        default: false
+        required: true
+        type: boolean
       PACKAGE:
         description: '手动调整插件包，多个请用\n符号隔开'
         required: false
@@ -90,7 +95,7 @@ jobs:
       #编译配置
       WRT_CONFIG: MT7981
       #编译配置文件（可自定义）
-      WRT_CONFIG_FILE: ${{ inputs.MT7981_CONFIG != '' && inputs.MT7981_CONFIG || 'MT7981.txt' }}
+      WRT_CONFIG_FILE: ${{ inputs.MT7981_CONFIG != '' && inputs.MT7981_CONFIG || 'mt7981-ax3000.config' }}
       #默认主题
       WRT_THEME: aurora
       #默认主机名
@@ -117,6 +122,8 @@ jobs:
       WRT_USB: ${{inputs.USB}}
       #MMC 开关
       WRT_MMC: ${{inputs.MMC}}
+      #DAE 开关
+      WRT_DAE: ${{inputs.DAE}}
       #仅输出配置文件
       WRT_TEST: ${{inputs.TEST}}
 
@@ -128,7 +135,7 @@ jobs:
       #编译配置
       WRT_CONFIG: MT7986
       #编译配置文件（可自定义）
-      WRT_CONFIG_FILE: ${{ inputs.MT7986_CONFIG != '' && inputs.MT7986_CONFIG || 'MT7986.txt' }}
+      WRT_CONFIG_FILE: ${{ inputs.MT7986_CONFIG != '' && inputs.MT7986_CONFIG || 'mt7986-ax6000.config' }}
       #默认主题
       WRT_THEME: aurora
       #默认主机名
@@ -155,5 +162,7 @@ jobs:
       WRT_USB: ${{inputs.USB}}
       #MMC 开关
       WRT_MMC: ${{inputs.MMC}}
+      #DAE 开关
+      WRT_DAE: ${{inputs.DAE}}
       #仅输出配置文件
       WRT_TEST: ${{inputs.TEST}}
