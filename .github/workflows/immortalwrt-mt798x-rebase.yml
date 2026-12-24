@@ -61,7 +61,7 @@ env:
   WRT_NAME: CWRT
   WRT_SSID: CWRT
   WRT_WORD: '12345678'
-  WRT_IP: 192.168.2.1
+  WRT_IP: 192.168.10.1
   #默认密码，仅作提示，修改无用
   WRT_PW: 无
   #手动选项
@@ -150,6 +150,28 @@ jobs:
           if [ -f "$PROJECT_MIRRORS_FILE" ]; then
             sed -i '/.cn\//d; /tencent/d; /aliyun/d' "$PROJECT_MIRRORS_FILE"
           fi
+
+      - name: Overlay Source Files
+        run: |
+          OVERLAY="$GITHUB_WORKSPACE/Overlay/immortalwrt-mt798x-rebase/$WRT_DEVICE"
+          if [ ! -d "$OVERLAY" ]; then
+            echo "No overlay files for $WRT_DEVICE"
+            exit 0
+          fi
+
+          cd ./wrt/
+
+          #整文件替换：若上游原文件已更新，提示需要重新合并
+          while read -r HASH FILE; do
+            if [ -f "$OVERLAY/$FILE" ] && [ "$(git hash-object "$FILE" 2>/dev/null)" != "$HASH" ]; then
+              echo "::warning::上游 $FILE 已有变动，覆盖会丢掉上游的更新，请重新合并 Overlay 里的文件"
+            fi
+          done <<'LIST'
+          fdb799cacdb68b70e40f70b74279d9c8bf64da0d target/linux/mediatek/dts-ext/mt7986a-ruijie-rg-x60-new-ubi.dts
+          e0149d79f7d1f0bc5ce7d812372623d67a07256b target/linux/mediatek/image/filogic-ext.mk
+          LIST
+
+          cp -rfv "$OVERLAY/." ./
 
       - name: Check Scripts
         run: |
@@ -254,6 +276,7 @@ jobs:
           #平台配置 + 通用插件
           cat "$CONFIG_DIR/$WRT_DEVICE.config" > .config
           echo >> .config
+
 
           #以下为本次追加项，单独记录用于编译前核对
           cat "$CONFIG_DIR/app-op.txt" > "$WANTED"

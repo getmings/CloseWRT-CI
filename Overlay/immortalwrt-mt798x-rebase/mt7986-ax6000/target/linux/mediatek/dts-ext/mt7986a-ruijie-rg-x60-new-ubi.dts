@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+
+/dts-v1/;
+#include "mt7986a-ruijie-rg-x60-new-common.dtsi"
+
+/ {
+	model = "Ruijie RG-X60 New (UBI)";
+	compatible = "ruijie,rg-x60-new-ubi", "mediatek,mt7986a";
+};
+
+&chosen {
+	rootdisk = <&ubi_rootdisk>;
+	bootargs = "earlycon=uart8250,mmio32,0x11002000 console=ttyS0,115200n8 root=/dev/fit0 rootwait";
+};
+
+/*
+ * Same layout as padavanonly immortalwrt-mt798x-6.6 (ruijie_rg-x60-new-ubi):
+ * BL2 at 0x0 - 0x100000, everything after it is a single UBI device.
+ * The stock fixed partitions from the common dtsi are replaced.
+ */
+&spi_nand {
+	/delete-node/ partitions;
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		partition@0 {
+			label = "BL2";
+			reg = <0x000000 0x100000>;
+			read-only;
+		};
+
+		partition@100000 {
+			compatible = "linux,ubi";
+			label = "ubi";
+			reg = <0x100000 0x0>;
+
+			volumes {
+				ubi-volume-factory {
+					volname = "factory";
+					read-only;
+
+					nvmem-layout {
+						compatible = "fixed-layout";
+						#address-cells = <1>;
+						#size-cells = <1>;
+
+						eeprom_factory_0: eeprom@0 {
+							reg = <0x0 0x1000>;
+						};
+					};
+				};
+
+				ubi-volume-fip {
+					volname = "fip";
+				};
+
+				ubi_rootdisk: ubi-volume-fit {
+					volname = "fit";
+				};
+
+				ubi-volume-ubootenv {
+					volname = "ubootenv";
+
+					nvmem-layout {
+						compatible = "u-boot,env-redundant-bool";
+					};
+				};
+
+				ubi-volume-ubootenv2 {
+					volname = "ubootenv2";
+
+					nvmem-layout {
+						compatible = "u-boot,env-redundant-bool";
+					};
+				};
+
+				ubi-volume-productinfo {
+					volname = "product_info";
+					read-only;
+
+					nvmem-layout {
+						compatible = "u-boot,env";
+						env-size = <0x20000>;
+
+						label_mac: ethaddr {
+							#nvmem-cell-cells = <1>;
+						};
+					};
+				};
+			};
+		};
+	};
+};
