@@ -146,6 +146,11 @@ jobs:
             exit 1
           fi
 
+          if [ ! -f "./Config/$WRT_CONFIG.txt" ]; then
+            echo "Platform file not found: ./Config/$WRT_CONFIG.txt"
+            exit 1
+          fi
+
           echo "WRT_CONFIG_FILE=$WRT_CONFIG_FILE" >> $GITHUB_ENV
           echo "WRT_GFW=$WRT_GFW" >> $GITHUB_ENV
           echo "WRT_USB=$WRT_USB" >> $GITHUB_ENV
@@ -261,8 +266,17 @@ jobs:
             esac
           }
 
-          # 平台基础配置 + 通用应用配置；不再读取 GENERAL.txt
+          # 平台基础配置 + 平台机型配置 + 通用应用配置；不再读取 GENERAL.txt
           cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG_FILE" >> .config
+          echo >> .config
+
+          # 按平台追加 Config/MT7981.txt 或 Config/MT7986.txt（机型列表在这里）
+          # 如果基础配置本身就是该文件，则不重复追加
+          if [[ "$WRT_CONFIG_FILE" != "$WRT_CONFIG.txt" ]]; then
+            cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" >> .config
+            echo >> .config
+          fi
+
           cat "$GITHUB_WORKSPACE/Config/app-op.txt" >> .config
 
           ADD_DISK_CONFIG=false
@@ -324,7 +338,7 @@ jobs:
           cp -f ./.config ./upload/Config-"$WRT_CONFIG"-"$WRT_INFO"-"$WRT_BRANCH"-"$WRT_DATE".txt
 
           if [[ $WRT_TEST != 'true' ]]; then
-            echo "WRT_KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^kernel - \K[\d\.]+' {} \;)" >> $GITHUB_ENV
+            echo "WRT_KVER=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -ohP '^kernel - \K[\d\.]+' {} + | sort -u | head -n 1)" >> $GITHUB_ENV
             echo "WRT_LIST=$(find ./bin/targets/ -type f -name "*.manifest" -exec grep -oP '^luci-(app|theme)[^ ]*' {} \; | tr '\n' ' ')" >> $GITHUB_ENV
 
             find ./bin/targets/ -iregex ".*\(buildinfo\|json\|sha256sums\|packages\)$" -exec rm -rf {} +
