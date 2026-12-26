@@ -308,7 +308,7 @@ jobs:
             cat $GITHUB_WORKSPACE/Config/DISK.txt >> .config
           fi
 
-          if [[ "$WRT_DAE" == "true"]]; then
+          if [[ "$WRT_DAE" == "true" ]]; then
             echo "CONFIG_PACKAGE_luci-app-honk=y" >> .config
           fi
 
