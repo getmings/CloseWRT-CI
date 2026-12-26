@@ -51,6 +51,10 @@ on:
         required: false
         type: boolean
         default: false
+      WRT_NIKKI_CONCORD:
+        required: false
+        type: boolean
+        default: false
       WRT_MMC:
         required: false
         type: boolean
@@ -83,6 +87,7 @@ env:
   WRT_MMC: ${{inputs.WRT_MMC}}
   WRT_TEST: ${{inputs.WRT_TEST}}
   WRT_DAE: ${{inputs.WRT_DAE}}
+  WRT_NIKKI_CONCORD: ${{inputs.WRT_NIKKI_CONCORD}}
 
 jobs:
   core:
@@ -132,6 +137,7 @@ jobs:
           WRT_MMC=$(echo "${WRT_MMC:-false}" | tr '[:upper:]' '[:lower:]')
           WRT_TEST=$(echo "${WRT_TEST:-false}" | tr '[:upper:]' '[:lower:]')
           WRT_DAE=$(echo "${WRT_DAE:-false}" | tr '[:upper:]' '[:lower:]')
+          WRT_NIKKI_CONCORD=$(echo "${WRT_NIKKI_CONCORD:-false}" | tr '[:upper:]' '[:lower:]')
 
           if [[ "$WRT_DAE" == "true" || "$WRT_DAE" == "1" || "$WRT_DAE" == "yes" || "$WRT_DAE" == "on" ]]; then
             case "${WRT_CONFIG,,}" in
@@ -157,6 +163,7 @@ jobs:
           echo "WRT_MMC=$WRT_MMC" >> $GITHUB_ENV
           echo "WRT_TEST=$WRT_TEST" >> $GITHUB_ENV
           echo "WRT_DAE=$WRT_DAE" >> $GITHUB_ENV
+          echo "WRT_NIKKI_CONCORD=$WRT_NIKKI_CONCORD" >> $GITHUB_ENV
           echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")" >> $GITHUB_ENV
           echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}" >> $GITHUB_ENV
           echo "WRT_INFO=${WRT_SOURCE%%/*}" >> $GITHUB_ENV
@@ -301,6 +308,27 @@ jobs:
             cat $GITHUB_WORKSPACE/Config/DISK.txt >> .config
           fi
 
+          if [[ "$WRT_DAE" == "true"]]; then
+            echo "CONFIG_PACKAGE_luci-app-honk=y" >> .config
+          fi
+
+          if [[ "$WRT_NIKKI_CONCORD" == "true" ]]; then
+            # Nikki Concord：加入 OpenWrt package tree
+            mkdir -p ./package/custom
+            cp -a "$GITHUB_WORKSPACE/Overlay/package/custom/luci-app-nikki-concord" ./package/custom/
+            # Nikki Concord：通过预编译 A53 IPK 封装集成，自动追踪上游 Latest Release
+            echo "CONFIG_PACKAGE_luci-app-nikki-concord=y" >> .config
+            # 预置 Country.mmdb 到 Concord 运行目录（core.sh 以 -d /etc/nikkic/run/core 启动内核）
+            mkdir -p ./files/etc/nikkic/run/core
+            curl -fsSL --retry 3 --retry-delay 2 \
+              "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country.mmdb" \
+              -o ./files/etc/nikkic/run/core/Country.mmdb
+            test -s ./files/etc/nikkic/run/core/Country.mmdb
+            chmod 644 ./files/etc/nikkic/run/core/Country.mmdb
+            ls -lh ./files/etc/nikkic/run/core/Country.mmdb
+            echo "Nikki Concord 启用 (最新上游版本) + Country.mmdb 已预置"
+          fi
+
           $GITHUB_WORKSPACE/Scripts/Settings.sh
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
@@ -373,6 +401,8 @@ jobs:
 
             WIFI名称：${{env.WRT_SSID}}
             WIFI密码：${{env.WRT_WORD}}
+            Nikkc：${{env.WRT_NIKKI_CONCORD}}
+            DAE/HONK：${{env.WRT_DAE}}
 
             内核版本：${{env.WRT_KVER}}
             插件列表：${{env.WRT_LIST}}
