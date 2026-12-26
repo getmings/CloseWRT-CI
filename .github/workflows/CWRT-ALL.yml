@@ -17,6 +17,16 @@ on:
         default: true
         required: true
         type: boolean
+      NIKKI_CONCORD:
+        description: '集成 Nikki Concord（最新正式版，并预置Country.mmdb，默认关闭）'
+        required: false
+        type: boolean
+        default: false
+      DAE:
+        description: 'DAE/honk开关（默认关闭；开启后使用对应的 _dae.config）'
+        default: false
+        required: true
+        type: boolean      
       USB:
         description: 'USB 开关'
         default: false
@@ -45,11 +55,6 @@ on:
         description: 'MT7986 基础配置文件名（Config 目录下，不填默认 mt7986-ax6000.config；开启 DAE 时自动使用 DAE 配置）'
         required: false
         type: string
-      DAE:
-        description: 'DAE 开关（默认关闭；开启后使用对应的 _dae.config）'
-        default: false
-        required: true
-        type: boolean
       PACKAGE:
         description: '手动调整插件包，多个请用\n符号隔开'
         required: false
@@ -118,6 +123,8 @@ jobs:
       WRT_PACKAGE: ${{inputs.PACKAGE}}
       #GFW开关
       WRT_GFW: ${{inputs.GFW}}
+      #Nikki-Concord开关
+      WRT_NIKKI_CONCORD: ${{inputs.NIKKI_CONCORD}}
       #USB 选项
       WRT_USB: ${{inputs.USB}}
       #MMC 开关
@@ -158,6 +165,8 @@ jobs:
       WRT_PACKAGE: ${{inputs.PACKAGE}}
       #GFW开关
       WRT_GFW: ${{inputs.GFW}}
+      #Nikki-Concord开关
+      WRT_NIKKI_CONCORD: ${{inputs.NIKKI_CONCORD}}
       #USB 选项
       WRT_USB: ${{inputs.USB}}
       #MMC 开关
