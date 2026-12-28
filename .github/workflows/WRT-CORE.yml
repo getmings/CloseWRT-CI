@@ -321,10 +321,10 @@ jobs:
               # core.sh 以 -d /etc/nikkic/run/core 启动内核
               RUN_DIR="./files/etc/nikkic/run/core"
             else
-              # OpenWrt-nikki 改 Concord 核心（源码由 Packages.sh 拉取），依赖自动带上 nikki / concord
-              echo "CONFIG_PACKAGE_luci-app-nikki=y" >> .config
-              # nikki.init 以 -d /etc/nikki/run 启动内核
-              RUN_DIR="./files/etc/nikki/run"
+              # OpenWrt-nikki 改 Concord 核心（源码由 Packages.sh 拉取），依赖自动带上 nikkic / concord
+              echo "CONFIG_PACKAGE_luci-app-nikkic=y" >> .config
+              # nikkic.init 以 -d /etc/nikkic/run 启动内核
+              RUN_DIR="./files/etc/nikkic/run"
             fi
 
             # 预置 Country.mmdb 到内核运行目录
