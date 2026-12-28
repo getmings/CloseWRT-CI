@@ -18,10 +18,14 @@ on:
         required: true
         type: boolean
       NIKKI_CONCORD:
-        description: '集成 Nikki Concord（最新正式版，并预置Country.mmdb，默认关闭）'
+        description: 'Nikki + Concord 核心（启用时预置 Country.mmdb，默认关闭）'
         required: false
-        type: boolean
-        default: false
+        type: choice
+        default: '3-luci-app-nikki'
+        options:
+          - '1-关闭'
+          - '2-luci-app-nikki-concord'
+          - '3-luci-app-nikki'
       DAE:
         description: 'DAE/honk开关（默认关闭；开启后使用对应的 _dae.config）'
         default: false
