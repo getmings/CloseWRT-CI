@@ -99,6 +99,11 @@ UPDATE_PACKAGE "luci-app-lumen" "xxosdev/luci-app-lumen" "main"
 UPDATE_PACKAGE "xxmesh" "xxxpush/xxmesh" "main"
 UPDATE_PACKAGE "xxmesh-agent" "xxxpush/xxmesh-agent" "main"
 
+# NIKKI_CONCORD 选 3：OpenWrt-nikki 改 Concord 核心
+if [[ "${WRT_NIKKI_CONCORD:-}" == "3-luci-app-nikki" ]]; then
+	UPDATE_PACKAGE "nikki" "getmings/OpenWrt-nikki" "nikki-concord"
+fi
+
 #更新软件包版本
 UPDATE_VERSION() {
 	local PKG_NAME=$1
