@@ -42,8 +42,11 @@ UPDATE_PACKAGE() {
 
 UPDATE_PACKAGE "homeproxy" "VIKINGYFY/homeproxy" "main"
 UPDATE_PACKAGE "momo" "nikkinikki-org/OpenWrt-momo" "main"
-#UPDATE_PACKAGE "nikki" "nikkinikki-org/OpenWrt-nikki" "main"
-UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
+# nikki改concord核心
+# 仅 NIKKI_CONCORD 选 3 时拉取；其他工作流未设置该变量，照常拉取
+if [[ -z "${WRT_NIKKI_CONCORD:-}" || "$WRT_NIKKI_CONCORD" == "3-luci-app-nikki" ]]; then
+	UPDATE_PACKAGE "nikki" "getmings/OpenWrt-nikki" "nikki-concord"
+fiUPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
 UPDATE_PACKAGE "passwall" "Openwrt-Passwall/openwrt-passwall" "main" "pkg"
 UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"
 UPDATE_PACKAGE "openwrt-honk" "kenzok8/openwrt-honk" "main"
