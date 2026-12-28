@@ -53,8 +53,8 @@ on:
         default: false
       WRT_NIKKI_CONCORD:
         required: false
-        type: boolean
-        default: false
+        type: string
+        default: '1-关闭'
       WRT_MMC:
         required: false
         type: boolean
@@ -137,7 +137,7 @@ jobs:
           WRT_MMC=$(echo "${WRT_MMC:-false}" | tr '[:upper:]' '[:lower:]')
           WRT_TEST=$(echo "${WRT_TEST:-false}" | tr '[:upper:]' '[:lower:]')
           WRT_DAE=$(echo "${WRT_DAE:-false}" | tr '[:upper:]' '[:lower:]')
-          WRT_NIKKI_CONCORD=$(echo "${WRT_NIKKI_CONCORD:-false}" | tr '[:upper:]' '[:lower:]')
+          WRT_NIKKI_CONCORD="${WRT_NIKKI_CONCORD:-1-关闭}"
 
           if [[ "$WRT_DAE" == "true" || "$WRT_DAE" == "1" || "$WRT_DAE" == "yes" || "$WRT_DAE" == "on" ]]; then
             case "${WRT_CONFIG,,}" in
@@ -312,21 +312,29 @@ jobs:
             echo "CONFIG_PACKAGE_luci-app-honk=y" >> .config
           fi
 
-          if [[ "$WRT_NIKKI_CONCORD" == "true" ]]; then
-            # Nikki Concord：加入 OpenWrt package tree
-            mkdir -p ./package/custom
-            cp -a "$GITHUB_WORKSPACE/Overlay/package/custom/luci-app-nikki-concord" ./package/custom/
-            # Nikki Concord：通过预编译 A53 IPK 封装集成，自动追踪上游 Latest Release
-            echo "CONFIG_PACKAGE_luci-app-nikki-concord=y" >> .config
-            # 预置 Country.mmdb 到 Concord 运行目录（core.sh 以 -d /etc/nikkic/run/core 启动内核）
-            mkdir -p ./files/etc/nikkic/run/core
+          if [[ "$WRT_NIKKI_CONCORD" != "1-关闭" ]]; then
+            if [[ "$WRT_NIKKI_CONCORD" == "2-luci-app-nikki-concord" ]]; then
+              # 本仓库自带包：通过预编译 A53 IPK 封装集成，自动追踪上游 Latest Release
+              mkdir -p ./package/custom
+              cp -a "$GITHUB_WORKSPACE/Overlay/package/custom/luci-app-nikki-concord" ./package/custom/
+              echo "CONFIG_PACKAGE_luci-app-nikki-concord=y" >> .config
+              # core.sh 以 -d /etc/nikkic/run/core 启动内核
+              RUN_DIR="./files/etc/nikkic/run/core"
+            else
+              # OpenWrt-nikki 改 Concord 核心（源码由 Packages.sh 拉取），依赖自动带上 nikki / concord
+              echo "CONFIG_PACKAGE_luci-app-nikki=y" >> .config
+              # nikki.init 以 -d /etc/nikki/run 启动内核
+              RUN_DIR="./files/etc/nikki/run"
+            fi
+
+            # 预置 Country.mmdb 到内核运行目录
+            mkdir -p "$RUN_DIR"
             curl -fsSL --retry 3 --retry-delay 2 \
               "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/country.mmdb" \
-              -o ./files/etc/nikkic/run/core/Country.mmdb
-            test -s ./files/etc/nikkic/run/core/Country.mmdb
-            chmod 644 ./files/etc/nikkic/run/core/Country.mmdb
-            ls -lh ./files/etc/nikkic/run/core/Country.mmdb
-            echo "Nikki Concord 启用 (最新上游版本) + Country.mmdb 已预置"
+              -o "$RUN_DIR/Country.mmdb"
+            test -s "$RUN_DIR/Country.mmdb"
+            chmod 644 "$RUN_DIR/Country.mmdb"
+            echo "$WRT_NIKKI_CONCORD 启用 + Country.mmdb 已预置"
           fi
 
           $GITHUB_WORKSPACE/Scripts/Settings.sh
@@ -401,7 +409,7 @@ jobs:
 
             WIFI名称：${{env.WRT_SSID}}
             WIFI密码：${{env.WRT_WORD}}
-            Nikkc：${{env.WRT_NIKKI_CONCORD}}
+            Nikki：${{env.WRT_NIKKI_CONCORD}}
             DAE/HONK：${{env.WRT_DAE}}
 
             内核版本：${{env.WRT_KVER}}
