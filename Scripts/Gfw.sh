@@ -45,7 +45,7 @@ UPDATE_PACKAGE "momo" "nikkinikki-org/OpenWrt-momo" "main"
 # nikki改concord核心
 # 仅供未设置 NIKKI_CONCORD 的工作流使用；选 3 时改由 Packages.sh 拉取（不受 GFW 开关影响）
 if [[ -z "${WRT_NIKKI_CONCORD:-}" ]]; then
-	UPDATE_PACKAGE "nikki" "getmings/OpenWrt-nikki" "nikki-concord"
+	UPDATE_PACKAGE "nikki" "getmings/OpenWrt-nikki" "nikkic"
 fi
 UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
 UPDATE_PACKAGE "passwall" "Openwrt-Passwall/openwrt-passwall" "main" "pkg"
