@@ -21,11 +21,11 @@ on:
         description: 'Nikki + Concord 核心（启用时预置 Country.mmdb，默认关闭）'
         required: false
         type: choice
-        default: '3-luci-app-nikki'
+        default: '3-luci-app-nikkic'
         options:
           - '1-关闭'
           - '2-luci-app-nikki-concord'
-          - '3-luci-app-nikki'
+          - '3-luci-app-nikkic'
       DAE:
         description: 'DAE/honk开关（默认关闭；开启后使用对应的 _dae.config）'
         default: false
