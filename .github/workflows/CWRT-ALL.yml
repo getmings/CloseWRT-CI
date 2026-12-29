@@ -27,7 +27,7 @@ on:
           - '2-luci-app-nikki-concord'
           - '3-luci-app-nikkic'
       DAE:
-        description: 'DAE/honk开关（默认关闭；开启后使用对应的 _dae.config）'
+        description: 'DAE/honk开关（默认关闭；honk需要6.12内核）'
         default: false
         required: true
         type: boolean      
